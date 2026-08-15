@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PouchStock Inventory</title>
+  <style>
+    :root{--bg:#f5f7fb;--card:#fff;--text:#111827;--muted:#6b7280;--brand:#111827;--accent:#2563eb;--danger:#dc2626;--ok:#16a34a;--warn:#d97706;--border:#e5e7eb}
+    *{box-sizing:border-box} body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+    .app{max-width:1200px;margin:auto;padding:16px}.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+    h1{font-size:24px;margin:0}.subtitle{color:var(--muted);font-size:14px;margin-top:4px}.actions{display:flex;gap:8px;flex-wrap:wrap}
+    button,.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;background:var(--brand);color:white}.secondary{background:white;color:var(--text);border:1px solid var(--border)}.danger{background:var(--danger)}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.stat{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:0 3px 12px rgba(0,0,0,.04)}.stat .label{font-size:13px;color:var(--muted)}.stat .value{font-size:28px;font-weight:800;margin-top:8px}
+    .tabs{display:flex;gap:8px;overflow:auto;margin-bottom:14px}.tab{white-space:nowrap;background:white;color:var(--text);border:1px solid var(--border)}.tab.active{background:var(--brand);color:white}
+    .panel{display:none}.panel.active{display:block}.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;box-shadow:0 3px 12px rgba(0,0,0,.04)}
+    .card h2{font-size:18px;margin:0 0 14px}.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.full{grid-column:1/-1}label{font-size:13px;color:var(--muted);font-weight:700;display:block;margin-bottom:5px}input,select{width:100%;padding:11px;border:1px solid var(--border);border-radius:9px;background:white;font-size:14px}
+    table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--border)}th{color:var(--muted);font-size:12px}.stock-low{color:var(--warn);font-weight:700}.stock-zero{color:var(--danger);font-weight:800}.stock-ok{color:var(--ok);font-weight:700}.out-row{background:#fef2f2}.out-row td:first-child strong{color:var(--danger);background:#fee2e2;padding:5px 8px;border-radius:7px}.cash-positive{color:var(--ok)}.cash-negative{color:var(--danger)}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(17,24,39,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:9999}.modal-backdrop.open{display:flex}.modal{width:min(520px,100%);background:white;border-radius:16px;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.25)}.modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}.modal-head h2{margin:0}.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+    .search{margin-bottom:10px}.sale-line{display:grid;grid-template-columns:1.45fr .65fr .8fr .9fr auto;gap:8px;margin-bottom:8px;align-items:end}.line-total{padding:11px;border:1px solid var(--border);border-radius:9px;background:#f9fafb;font-weight:800;min-height:41px}.sale-summary{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin:14px 0;padding:14px;border:1px solid var(--border);border-radius:12px;background:#f9fafb}.sale-summary strong{font-size:22px}.money{font-weight:800}.expense-row{display:grid;grid-template-columns:1fr 1fr .8fr 1.2fr;gap:10px}.small-btn{padding:8px 10px;border-radius:8px}.history-item{padding:12px 0;border-bottom:1px solid var(--border)}.stock-day{border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden}.stock-day-head{padding:12px 14px;background:#f9fafb;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.stock-day-body{padding:0 14px}.status-complete{color:var(--ok);font-weight:800}.status-short{color:var(--danger);font-weight:800}.history-item:last-child{border-bottom:0}.muted{color:var(--muted);font-size:13px}.badge{display:inline-block;padding:4px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#eef2ff;color:#3730a3}.right{text-align:right}.empty{padding:20px;text-align:center;color:var(--muted)}
+    @media(max-width:800px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.topbar{align-items:flex-start;flex-direction:column}.sale-line{grid-template-columns:1fr 1fr}.sale-line .remove-line{grid-column:2}.expense-row{grid-template-columns:1fr}.sale-summary{justify-content:space-between}table{font-size:12px}.hide-mobile{display:none}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div><h1>PouchStock Inventory</h1><div class="subtitle">Nicotine pouch flavour-wise inventory management</div></div>
+    <div class="actions">
+      <button class="secondary" onclick="exportData()">Export Backup</button>
+      <button class="secondary" onclick="downloadAvailabilityPDF()">Download Flavour-wise PDF</button>
+      <button class="danger" onclick="resetApp()">Reset All Data</button>
+      <label class="btn secondary" style="display:inline-flex;align-items:center;margin:0">Import Backup<input type="file" accept="application/json" onchange="importData(event)" hidden></label>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="label">Total Flavours</div><div class="value" id="totalFlavours">0</div></div>
+    <div class="stat"><div class="label">Total Sleeves</div><div class="value" id="totalSleeves">0</div></div>
+    <div class="stat"><div class="label">Low Stock</div><div class="value" id="lowStock">0</div></div>
+    <div class="stat"><div class="label">Out of Stock</div><div class="value" id="outStock">0</div></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('inventory',this)">Inventory</button>
+    <button class="tab" onclick="showTab('stockin',this)">Stock In</button>
+    <button class="tab" onclick="showTab('sales',this)">New Sale</button>
+    <button class="tab" onclick="showTab('history',this)">Sales History</button>
+    <button class="tab" onclick="showTab('expenses',this)">Expenses</button>
+    <button class="tab" onclick="showTab('investment',this)">Money Added</button>
+  </div>
+
+  <section id="inventory" class="panel active">
+    <div class="grid">
+      <div class="card">
+        <h2>Current Inventory</h2>
+        <input class="search" id="search" placeholder="Search flavour or strength..." oninput="renderInventory()">
+        <div style="overflow:auto"><table><thead><tr><th>Flavour</th><th>Strength</th><th>Stock</th><th>Low Alert</th><th></th></tr></thead><tbody id="inventoryTable"></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>Add New Flavour</h2>
+        <form onsubmit="addFlavour(event)" class="form-grid">
+          <div class="full"><label>Flavour Name</label><input id="flavourName" required placeholder="Example: Miami Mint"></div>
+          <div><label>Strength</label><input id="strength" required placeholder="9 MG"></div>
+          <div><label>Opening Stock</label><input id="openingStock" type="number" min="0" value="0" required></div>
+          <div><label>Low Stock Alert</label><input id="alertLevel" type="number" min="0" value="5" required></div>
+          <div class="full"><button type="submit">Add Flavour</button></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="stockin" class="panel">
+    <div class="stats" style="margin-bottom:16px">
+      <div class="stat"><div class="label">Total Stock Purchased</div><div class="value" id="totalStockCost">$0.00</div></div>
+      <div class="stat"><div class="label">This Month Purchased</div><div class="value" id="monthStockCost">$0.00</div></div>
+      <div class="stat"><div class="label">Total Products Sold</div><div class="value" id="stockSoldValue">$0.00</div></div>
+      <div class="stat"><div class="label">All-Time Sales</div><div class="value" id="stockSalesValue">$0.00</div></div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2>Add Stock</h2>
+        <form onsubmit="stockIn(event)" class="form-grid">
+          <div class="full"><label>Select Flavour</label><select id="stockInFlavour" required></select></div>
+          <div><label>Received Date</label><input id="stockInDate" type="date" required></div>
+          <div><label>Supplier</label><input id="supplier" placeholder="Optional"></div>
+          <div><label>Quantity Expected (Optional)</label><input id="stockInExpected" type="number" min="0" placeholder="Supplier promised qty"></div>
+          <div><label>Quantity Received</label><input id="stockInQty" type="number" min="1" required oninput="updateStockInTotal()"></div>
+          <div><label>Purchase Price / Sleeve (CAD)</label><input id="stockInPrice" type="number" min="0" step="0.01" value="0" required oninput="updateStockInTotal()"></div>
+          <div><label>Total Purchase Amount</label><div class="line-total" id="stockInTotal">$0.00</div></div>
+          <div class="full"><label>Note</label><input id="stockInNote" placeholder="Order number or note"></div>
+          <div class="full"><button type="submit">Save Stock In</button></div>
+        </form>
+      </div>
+      <div class="card"><h2>Stock In History</h2><div id="stockInHistory"></div></div>
+    </div>
+  </section>
+
+  <section id="sales" class="panel">
+    <div class="card">
+      <h2>Create New Sale</h2>
+      <form onsubmit="saveSale(event)">
+        <div class="form-grid" style="margin-bottom:14px">
+          <div><label>Customer Name</label><input id="customerName" required placeholder="Client name"></div>
+          <div><label>Customer Phone Number</label><input id="customerPhone" type="tel" inputmode="tel" placeholder="Example: 5195551234"></div>
+          <div><label>Invoice / Reference</label><input id="invoiceRef" placeholder="Optional"></div>
+        </div>
+        <div id="saleLines"></div>
+        <button type="button" class="secondary" onclick="addSaleLine()">+ Add Flavour</button>
+        <div class="sale-summary"><span>Order Total</span><strong id="orderTotal">$0.00</strong></div>
+        <div class="actions">
+          <button type="submit">Save Sale</button>
+          <button type="submit" class="secondary" data-send-sms="true">Save & Text Invoice</button>
+          <button type="submit" class="secondary" data-download-invoice="true">Save & Download Invoice</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section id="history" class="panel">
+    <div class="stats" style="margin-bottom:16px">
+      <div class="stat"><div class="label">Today Sales</div><div class="value" id="todaySales">$0.00</div><div class="muted" id="todayClients">0 clients</div></div>
+      <div class="stat"><div class="label">Yesterday Sales</div><div class="value" id="yesterdaySales">$0.00</div><div class="muted" id="yesterdayClients">0 clients</div></div>
+      <div class="stat"><div class="label">This Month Sales</div><div class="value" id="monthSales">$0.00</div><div class="muted" id="monthClients">0 clients</div></div>
+      <div class="stat"><div class="label">All-Time Sales</div><div class="value" id="allTimeSales">$0.00</div><div class="muted" id="allTimeClients">0 orders</div></div>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>Sales History</h2><div id="historyList"></div></div>
+      <div class="card"><h2>Monthly Sales Summary</h2><div id="monthlySalesList"></div></div>
+    </div>
+  </section>
+
+  <section id="expenses" class="panel">
+    <div class="grid">
+      <div class="card">
+        <h2>Add Business Expense</h2>
+        <form onsubmit="addExpense(event)" class="form-grid">
+          <div><label>Date</label><input id="expenseDate" type="date" required></div>
+          <div><label>Category</label><select id="expenseCategory" required><option>Shipping</option><option>Product Purchase</option><option>Packaging</option><option>Rent</option><option>Utilities</option><option>Fuel</option><option>Marketing</option><option>Salary</option><option>Other</option></select></div>
+          <div><label>Amount (CAD)</label><input id="expenseAmount" type="number" min="0.01" step="0.01" required></div>
+          <div><label>Paid To</label><input id="expenseVendor" placeholder="Supplier or company"></div>
+          <div class="full"><label>Description / Note</label><input id="expenseNote" placeholder="Example: August shipping charge"></div>
+          <div class="full"><button type="submit">Save Expense</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Expense Summary</h2>
+        <div class="stat" style="box-shadow:none;margin-bottom:12px"><div class="label">Total Expenses</div><div class="value" id="totalExpenses">$0.00</div></div>
+        <div class="stat" style="box-shadow:none"><div class="label">This Month</div><div class="value" id="monthExpenses">$0.00</div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h2>Monthly Cash on Hand</h2>
+      <div class="muted" style="margin-bottom:10px">Cash on Hand = Total Sales + Personal Money Added − Total Expenses</div>
+      <div id="monthlyCashList"></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Expense History</h2><div id="expenseList"></div></div>
+  </section>
+
+  <section id="investment" class="panel">
+    <div class="grid">
+      <div class="card">
+        <h2>Add Personal Money to Business</h2>
+        <form onsubmit="addInvestment(event)" class="form-grid">
+          <div><label>Date</label><input id="investmentDate" type="date" required></div>
+          <div><label>Amount (CAD)</label><input id="investmentAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
+          <div class="full"><label>Note</label><input id="investmentNote" placeholder="Example: Personal money added for supplier order"></div>
+          <div class="full"><button type="submit">Add Money</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Money Added Summary</h2>
+        <div class="stat" style="box-shadow:none;margin-bottom:12px"><div class="label">Total Personal Money Added</div><div class="value" id="totalInvestment">$0.00</div></div>
+        <div class="stat" style="box-shadow:none;margin-bottom:12px"><div class="label">This Month Added</div><div class="value" id="monthInvestment">$0.00</div></div>
+        <div class="stat" style="box-shadow:none"><div class="label">Current Cash on Hand</div><div class="value" id="allTimeCash">$0.00</div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px"><h2>Personal Money History</h2><div id="investmentList"></div></div>
+  </section>
+</div>
+
+<div id="editModal" class="modal-backdrop" onclick="if(event.target===this)closeEditModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Edit Flavour</h2>
+      <button type="button" class="secondary small-btn" onclick="closeEditModal()">✕</button>
+    </div>
+    <input type="hidden" id="editFlavourId">
+    <div class="form-grid">
+      <div class="full"><label>Flavour Name</label><input id="editFlavourName" required></div>
+      <div><label>Strength</label><input id="editStrength" required placeholder="Example: 11 mg"></div>
+      <div><label>Current Stock (Sleeves)</label><input id="editStock" type="number" min="0" step="1" required></div>
+      <div><label>Low Stock Alert</label><input id="editAlert" type="number" min="0" step="1" required></div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="secondary" onclick="closeEditModal()">Cancel</button>
+      <button type="button" onclick="saveFlavourEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY='pouchstock_data_fresh_v2';
+const DEFAULT_FLAVOURS=[
+  ['Sour Ruby','11 mg'],['Cola Ice','11 mg'],['Cool Tropical','11 mg'],['Tropical Freeze','15 mg'],
+  ['Gummy Bear','11 mg'],['Violet Licorice','9 mg'],['Lemon Passion Fruit','11 mg'],['Melon','11 mg'],
+  ['Forest Berry','11 mg'],['Watermelon Strawberry','11 mg'],['Deep Freeze','11 mg'],['Peach Mango','11 mg'],
+  ['Orange Spritz','11 mg'],['Juicy Peach','11 mg'],['Cool Mint Ice','16.5 mg'],['Lychee Ice','11 mg'],
+  ['Wintergreen','15 mg'],['Cool Frost','9 mg'],['Icy Mint','12.5 mg']
+];
+function freshData(){return {flavours:DEFAULT_FLAVOURS.map(([name,strength])=>({id:uid(),name,strength,stock:0,alert:5})),sales:[],stockins:[],expenses:[],investments:[],settings:{alertFiveApplied:true}}}
+let data=JSON.parse(localStorage.getItem(KEY))||freshData();
+data.flavours=data.flavours||[];data.sales=data.sales||[];data.stockins=data.stockins||[];data.expenses=data.expenses||[];data.investments=data.investments||[];data.settings=data.settings||{};
+if(!data.settings.alertFiveApplied){data.flavours.forEach(f=>f.alert=5);data.settings.alertFiveApplied=true;}
+for(const [name,strength] of DEFAULT_FLAVOURS){if(!data.flavours.some(f=>f.name.toLowerCase()===name.toLowerCase()&&f.strength.toLowerCase()===strength.toLowerCase()))data.flavours.push({id:uid(),name,strength,stock:0,alert:5})}
+localStorage.setItem(KEY,JSON.stringify(data));
+data.expenses=data.expenses||[];data.stockins=data.stockins||[];data.investments=data.investments||[];
+function save(){localStorage.setItem(KEY,JSON.stringify(data));renderAll()}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function showTab(id,btn){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');btn.classList.add('active')}
+function addFlavour(e){e.preventDefault();const name=flavourName.value.trim();const strengthVal=strength.value.trim();if(data.flavours.some(f=>f.name.toLowerCase()===name.toLowerCase()&&f.strength.toLowerCase()===strengthVal.toLowerCase()))return alert('This flavour and strength already exists.');data.flavours.push({id:uid(),name,strength:strengthVal,stock:+openingStock.value,alert:+alertLevel.value});e.target.reset();openingStock.value=0;alertLevel.value=5;save()}
+function editFlavour(id){
+  const f=data.flavours.find(x=>x.id===id);if(!f)return;
+  editFlavourId.value=f.id;
+  editFlavourName.value=f.name;
+  editStrength.value=f.strength;
+  editStock.value=f.stock;
+  editAlert.value=f.alert;
+  editModal.classList.add('open');
+  setTimeout(()=>editFlavourName.focus(),50);
+}
+function closeEditModal(){editModal.classList.remove('open')}
+function saveFlavourEdit(){
+  const id=editFlavourId.value;const f=data.flavours.find(x=>x.id===id);if(!f)return closeEditModal();
+  const name=editFlavourName.value.trim();const strengthVal=editStrength.value.trim();
+  const stock=Number(editStock.value);const lowAlert=Number(editAlert.value);
+  if(!name)return alert('Flavour name cannot be empty.');
+  if(!strengthVal)return alert('Strength cannot be empty.');
+  if(!Number.isFinite(stock)||stock<0||!Number.isInteger(stock))return alert('Stock must be a whole number of 0 or more.');
+  if(!Number.isFinite(lowAlert)||lowAlert<0||!Number.isInteger(lowAlert))return alert('Low stock alert must be a whole number of 0 or more.');
+  if(data.flavours.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()&&x.strength.toLowerCase()===strengthVal.toLowerCase()))return alert('This flavour and strength already exists.');
+  f.name=name;f.strength=strengthVal;f.stock=stock;f.alert=lowAlert;
+  closeEditModal();save();alert('Flavour name, strength, stock and low alert updated successfully.');
+}
+function deleteFlavour(id){if(confirm('Delete this flavour?')){data.flavours=data.flavours.filter(f=>f.id!==id);save()}}
+function updateStockInTotal(){const qty=+stockInQty.value||0,price=+stockInPrice.value||0;stockInTotal.textContent=money(qty*price)}
+function stockIn(e){e.preventDefault();const f=data.flavours.find(x=>x.id===stockInFlavour.value);if(!f)return alert('Add a flavour first.');const qty=+stockInQty.value,expectedQty=+stockInExpected.value||0,unitCost=+stockInPrice.value||0,totalCost=qty*unitCost;const receivedDate=stockInDate.value||new Date().toISOString().slice(0,10);f.stock+=qty;data.stockins.unshift({id:uid(),date:receivedDate+'T12:00:00',receivedDate,createdAt:new Date().toISOString(),flavourId:f.id,name:f.name,strength:f.strength,qty,expectedQty,unitCost,totalCost,supplier:supplier.value.trim(),note:stockInNote.value.trim()});e.target.reset();stockInDate.value=new Date().toISOString().slice(0,10);stockInPrice.value=0;updateStockInTotal();save();const shortage=expectedQty>0?Math.max(0,expectedQty-qty):0;alert('Stock added successfully.'+(expectedQty>0?(shortage===0?' Supplier quantity is complete.':' Short by '+shortage+' sleeves.'):'')+' Purchase total: '+money(totalCost))}
+function addSaleLine(){const row=document.createElement('div');row.className='sale-line';row.innerHTML=`<div><label>Flavour</label><select class="sale-flavour" required onchange="updateOrderTotal()">${flavourOptions()}</select></div><div><label>Qty</label><input class="sale-qty" type="number" min="1" placeholder="Qty" required oninput="updateOrderTotal()"></div><div><label>Price / Sleeve</label><input class="sale-price" type="number" min="0" step="0.01" placeholder="0.00" required oninput="updateOrderTotal()"></div><div><label>Line Total</label><div class="line-total">$0.00</div></div><button type="button" class="danger small-btn remove-line" onclick="this.parentElement.remove();updateOrderTotal()">×</button>`;saleLines.appendChild(row);updateOrderTotal()}
+function flavourOptions(){return '<option value="">Select flavour</option>'+data.flavours.map(f=>`<option value="${f.id}">${esc(f.name)} — ${esc(f.strength)} (${f.stock} sleeves)</option>`).join('')}
+function updateOrderTotal(){let total=0;document.querySelectorAll('.sale-line').forEach(r=>{const qty=+r.querySelector('.sale-qty').value||0;const price=+r.querySelector('.sale-price').value||0;const line=qty*price;r.querySelector('.line-total').textContent=money(line);total+=line});if(document.getElementById('orderTotal'))orderTotal.textContent=money(total)}
+function saveSale(e){e.preventDefault();const rows=[...document.querySelectorAll('.sale-line')];if(!rows.length)return alert('Add at least one flavour.');const items=[];const totals={};for(const r of rows){const id=r.querySelector('.sale-flavour').value,qty=+r.querySelector('.sale-qty').value,price=+r.querySelector('.sale-price').value;if(!id||qty<1||price<0)return alert('Complete every sale line.');totals[id]=(totals[id]||0)+qty}
+for(const [id,qty] of Object.entries(totals)){const f=data.flavours.find(x=>x.id===id);if(!f||f.stock<qty)return alert(`${f?f.name:'Flavour'} has only ${f?f.stock:0} sleeves.`)}
+for(const r of rows){const id=r.querySelector('.sale-flavour').value,qty=+r.querySelector('.sale-qty').value,price=+r.querySelector('.sale-price').value;const f=data.flavours.find(x=>x.id===id);f.stock-=qty;items.push({flavourId:id,name:f.name,strength:f.strength,qty,price,lineTotal:qty*price})}
+const orderTotal=items.reduce((a,b)=>a+b.lineTotal,0);const sale={id:uid(),date:new Date().toISOString(),customer:customerName.value.trim(),phone:customerPhone.value.trim(),invoice:invoiceRef.value.trim(),items,total:orderTotal};data.sales.unshift(sale);const shouldText=e.submitter&&e.submitter.dataset.sendSms==='true';const shouldDownload=e.submitter&&e.submitter.dataset.downloadInvoice==='true';e.target.reset();saleLines.innerHTML='';addSaleLine();save();if(shouldText){if(!sale.phone){alert('Sale saved, but no customer phone number was entered.');}else{sendInvoiceSMS(sale)}}else if(shouldDownload){downloadInvoicePDF(sale);alert('Sale saved and invoice PDF downloaded. Order total: '+money(orderTotal))}else{alert('Sale saved. Order total: '+money(orderTotal))}}
+
+function cleanPhone(phone){return String(phone||'').replace(/[^0-9+]/g,'')}
+function invoiceText(sale){
+  const lines=[`Invoice from PouchStock`,`Customer: ${sale.customer}`];
+  if(sale.invoice)lines.push(`Invoice/Ref: ${sale.invoice}`);
+  lines.push(`Date: ${new Date(sale.date).toLocaleString()}`,'');
+  sale.items.forEach(i=>lines.push(`${i.name} (${i.strength}) - ${i.qty} sleeves x ${money(i.price||0)} = ${money(i.lineTotal??((i.price||0)*i.qty))}`));
+  lines.push('',`Order Total: ${money(saleTotal(sale))}`,'Thank you for your business.');
+  return lines.join('\n');
+}
+function sendInvoiceSMS(saleOrId){
+  const sale=typeof saleOrId==='string'?data.sales.find(s=>s.id===saleOrId):saleOrId;
+  if(!sale)return alert('Sale not found.');
+  const phone=cleanPhone(sale.phone);
+  if(!phone)return alert('No phone number is saved for this client.');
+  const body=encodeURIComponent(invoiceText(sale));
+  const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent);
+  window.location.href=isIOS?`sms:${phone}&body=${body}`:`sms:${phone}?body=${body}`;
+}
+
+function renderInventory(){const q=(search.value||'').toLowerCase();const list=data.flavours.filter(f=>(f.name+' '+f.strength).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));inventoryTable.innerHTML=list.length?list.map(f=>`<tr class="${f.stock===0?'out-row':''}"><td><strong>${esc(f.name)}</strong></td><td><span class="badge">${esc(f.strength)}</span></td><td class="${f.stock===0?'stock-zero':f.stock<=f.alert?'stock-low':'stock-ok'}">${f.stock}</td><td>${f.alert}</td><td class="right"><button class="secondary small-btn" onclick="editFlavour('${f.id}')">Edit</button> <button class="danger small-btn" onclick="deleteFlavour('${f.id}')">Delete</button></td></tr>`).join(''):`<tr><td colspan="5" class="empty">No flavours found.</td></tr>`}
+function renderSelects(){stockInFlavour.innerHTML=flavourOptions();document.querySelectorAll('.sale-flavour').forEach(s=>{const v=s.value;s.innerHTML=flavourOptions();s.value=v})}
+function renderStats(){totalFlavours.textContent=data.flavours.length;totalSleeves.textContent=data.flavours.reduce((a,b)=>a+b.stock,0);lowStock.textContent=data.flavours.filter(f=>f.stock>0&&f.stock<=f.alert).length;outStock.textContent=data.flavours.filter(f=>f.stock===0).length}
+function deleteSale(id){const sale=data.sales.find(s=>s.id===id);if(!sale)return;const missing=sale.items.filter(i=>!data.flavours.find(f=>f.id===i.flavourId));if(missing.length)return alert('This sale cannot be deleted because one or more flavours were removed from inventory. Please add those flavours back first.');if(!confirm(`Delete this sale for ${sale.customer}? All ${sale.items.reduce((a,b)=>a+b.qty,0)} sleeves will be added back to inventory.`))return;for(const item of sale.items){const f=data.flavours.find(x=>x.id===item.flavourId);f.stock+=(+item.qty||0)}data.sales=data.sales.filter(s=>s.id!==id);save();alert('Sale deleted and stock restored successfully.')}
+function saleTotal(s){return +(s.total??s.items.reduce((a,b)=>a+(b.lineTotal??((b.price||0)*b.qty)),0))||0}
+function localDateKey(d){const x=new Date(d);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`}
+function localMonthKey(d){return localDateKey(d).slice(0,7)}
+function renderSalesSummary(){
+  const now=new Date(),today=localDateKey(now),ydayDate=new Date(now);ydayDate.setDate(now.getDate()-1);const yesterday=localDateKey(ydayDate),month=localMonthKey(now);
+  const todayList=data.sales.filter(s=>localDateKey(s.date)===today),ydayList=data.sales.filter(s=>localDateKey(s.date)===yesterday),monthList=data.sales.filter(s=>localMonthKey(s.date)===month);
+  todaySales.textContent=money(todayList.reduce((a,s)=>a+saleTotal(s),0));todayClients.textContent=`${todayList.length} client${todayList.length===1?'':'s'}`;
+  yesterdaySales.textContent=money(ydayList.reduce((a,s)=>a+saleTotal(s),0));yesterdayClients.textContent=`${ydayList.length} client${ydayList.length===1?'':'s'}`;
+  monthSales.textContent=money(monthList.reduce((a,s)=>a+saleTotal(s),0));monthClients.textContent=`${monthList.length} client${monthList.length===1?'':'s'}`;
+  allTimeSales.textContent=money(data.sales.reduce((a,s)=>a+saleTotal(s),0));allTimeClients.textContent=`${data.sales.length} order${data.sales.length===1?'':'s'}`;
+  const groups={};data.sales.forEach(s=>{const k=localMonthKey(s.date);if(!groups[k])groups[k]={total:0,orders:0,sleeves:0};groups[k].total+=saleTotal(s);groups[k].orders++;groups[k].sleeves+=s.items.reduce((a,b)=>a+(+b.qty||0),0)});
+  const entries=Object.entries(groups).sort((a,b)=>b[0].localeCompare(a[0]));monthlySalesList.innerHTML=entries.length?entries.map(([k,v])=>{const label=new Date(k+'-01T12:00:00').toLocaleDateString('en-CA',{month:'long',year:'numeric'});return `<div class="history-item"><div><strong>${label}</strong><span class="money" style="float:right">${money(v.total)}</span></div><div class="muted">${v.orders} order${v.orders===1?'':'s'} · ${v.sleeves} sleeves</div></div>`}).join(''):'<div class="empty">No monthly sales recorded yet.</div>'
+}
+function renderStockIn(){
+  const month=localMonthKey(new Date());
+  const totalCost=data.stockins.reduce((a,x)=>a+(+(x.totalCost??((x.unitCost||0)*(x.qty||0)))||0),0);
+  const monthCost=data.stockins.filter(x=>localMonthKey(x.receivedDate||x.date)===month).reduce((a,x)=>a+(+(x.totalCost??((x.unitCost||0)*(x.qty||0)))||0),0);
+  const totalSoldSleeves=data.sales.reduce((a,s)=>a+s.items.reduce((x,i)=>x+(+i.qty||0),0),0);
+  const totalSales=data.sales.reduce((a,s)=>a+saleTotal(s),0);
+  totalStockCost.textContent=money(totalCost);monthStockCost.textContent=money(monthCost);stockSoldValue.textContent=totalSoldSleeves+' sleeves';stockSalesValue.textContent=money(totalSales);
+  const groups={};
+  data.stockins.forEach(x=>{const k=(x.receivedDate||localDateKey(x.date));if(!groups[k])groups[k]=[];groups[k].push(x)});
+  const days=Object.keys(groups).sort((a,b)=>b.localeCompare(a));
+  stockInHistory.innerHTML=days.length?days.map(k=>{
+    const items=groups[k];const received=items.reduce((a,x)=>a+(+x.qty||0),0);const expected=items.reduce((a,x)=>a+(+x.expectedQty||0),0);const cost=items.reduce((a,x)=>a+(+(x.totalCost??((x.unitCost||0)*(x.qty||0)))||0),0);const shortage=expected>0?Math.max(0,expected-received):0;
+    const label=new Date(k+'T12:00:00').toLocaleDateString('en-CA',{weekday:'short',month:'long',day:'numeric',year:'numeric'});
+    const status=expected>0?(shortage===0?`<span class="status-complete">COMPLETE</span>`:`<span class="status-short">SHORT ${shortage}</span>`):'';
+    return `<div class="stock-day"><div class="stock-day-head"><div><strong>${label}</strong> ${status}<div class="muted">Received: <strong>${received} sleeves</strong>${expected>0?` · Expected: ${expected} sleeves`:''}</div></div><div class="money">${money(cost)}</div></div><div class="stock-day-body">${items.map(x=>{const f=data.flavours.find(z=>z.id===x.flavourId);const name=x.name||(f?f.name:'Removed flavour'),strength=x.strength||(f?f.strength:'');const itemCost=+(x.totalCost??((x.unitCost||0)*(x.qty||0)))||0;const itemShort=(+x.expectedQty||0)>0?Math.max(0,(+x.expectedQty||0)-(+x.qty||0)):0;return `<div class="history-item"><div><strong>${esc(name)}</strong> <span class="badge">${esc(strength)}</span><span class="money" style="float:right">${money(itemCost)}</span></div><div class="muted">Received: ${x.qty} sleeves${(+x.expectedQty||0)>0?` · Expected: ${x.expectedQty} · ${itemShort===0?'<span class="status-complete">Complete</span>':`<span class="status-short">Short ${itemShort}</span>`}`:''} · ${money(x.unitCost||0)}/sleeve${x.supplier?' · Supplier: '+esc(x.supplier):''}${x.note?' · '+esc(x.note):''}</div></div>`}).join('')}</div></div>`
+  }).join(''):'<div class="empty">No stock purchases recorded yet.</div>'
+}
+function renderHistory(){renderSalesSummary();historyList.innerHTML=data.sales.length?data.sales.map(s=>{const total=saleTotal(s);return `<div class="history-item"><div><strong>${esc(s.customer)}</strong> <span class="badge">${new Date(s.date).toLocaleString()}</span></div><div class="muted">${s.phone?'Phone: '+esc(s.phone)+' · ':''}${s.invoice?'Ref: '+esc(s.invoice)+' · ':''}${s.items.reduce((a,b)=>a+b.qty,0)} sleeves · <strong>${money(total)}</strong></div><div style="margin-top:6px">${s.items.map(i=>`${esc(i.name)} (${esc(i.strength)}): <strong>${i.qty}</strong> × ${money(i.price||0)} = <span class="money">${money(i.lineTotal??((i.price||0)*i.qty))}</span>`).join('<br>')}</div><div class="right actions" style="margin-top:10px;justify-content:flex-end">${s.phone?`<button class="secondary small-btn" onclick="sendInvoiceSMS('${s.id}')">Text Invoice</button>`:''}<button class="secondary small-btn" onclick="downloadInvoicePDF('${s.id}')">Download Invoice</button><button class="danger small-btn" onclick="deleteSale('${s.id}')">Delete Sale</button></div></div>`}).join(''):'<div class="empty">No sales recorded yet.</div>'}
+function addExpense(e){e.preventDefault();data.expenses.unshift({id:uid(),date:expenseDate.value,category:expenseCategory.value,amount:+expenseAmount.value,vendor:expenseVendor.value.trim(),note:expenseNote.value.trim(),createdAt:new Date().toISOString()});e.target.reset();expenseDate.value=new Date().toISOString().slice(0,10);save();alert('Expense saved successfully.')}
+function deleteExpense(id){if(confirm('Delete this expense?')){data.expenses=data.expenses.filter(x=>x.id!==id);save()}}
+function addInvestment(e){
+  e.preventDefault();
+  const amount=+investmentAmount.value;
+  if(!Number.isFinite(amount)||amount<=0)return alert('Enter a valid amount.');
+  data.investments.unshift({id:uid(),date:investmentDate.value,amount,note:investmentNote.value.trim(),createdAt:new Date().toISOString()});
+  e.target.reset();investmentDate.value=new Date().toISOString().slice(0,10);save();alert('Personal money added to business. Cash on Hand has been updated.');
+}
+function deleteInvestment(id){if(confirm('Delete this personal money entry? Cash on Hand will be recalculated.')){data.investments=data.investments.filter(x=>x.id!==id);save()}}
+function renderInvestments(){
+  const monthKey=localMonthKey(new Date());
+  const total=data.investments.reduce((a,b)=>a+(+b.amount||0),0);
+  const monthly=data.investments.filter(x=>(x.date||'').slice(0,7)===monthKey).reduce((a,b)=>a+(+b.amount||0),0);
+  const sales=data.sales.reduce((a,s)=>a+saleTotal(s),0);
+  const expenses=data.expenses.reduce((a,x)=>a+(+x.amount||0),0);
+  const cash=sales+total-expenses;
+  totalInvestment.textContent=money(total);monthInvestment.textContent=money(monthly);allTimeCash.textContent=money(cash);
+  allTimeCash.className='value '+(cash>=0?'cash-positive':'cash-negative');
+  investmentList.innerHTML=data.investments.length?data.investments.map(x=>`<div class="history-item"><div><strong>${money(x.amount)}</strong> <span class="badge">${esc(x.date)}</span></div><div class="muted">${x.note?esc(x.note):'Personal money added to business'}</div><div class="right" style="margin-top:6px"><button class="danger small-btn" onclick="deleteInvestment('${x.id}')">Delete</button></div></div>`).join(''):'<div class="empty">No personal money added yet.</div>';
+}
+function renderExpenses(){
+  const now=new Date();const monthKey=localMonthKey(now);const total=data.expenses.reduce((a,b)=>a+(+b.amount||0),0);const monthly=data.expenses.filter(x=>(x.date||'').slice(0,7)===monthKey).reduce((a,b)=>a+(+b.amount||0),0);totalExpenses.textContent=money(total);monthExpenses.textContent=money(monthly);
+  const months=new Set();data.sales.forEach(s=>months.add(localMonthKey(s.date)));data.expenses.forEach(x=>{if(x.date)months.add(x.date.slice(0,7))});data.investments.forEach(x=>{if(x.date)months.add(x.date.slice(0,7))});
+  const rows=[...months].sort((a,b)=>b.localeCompare(a));monthlyCashList.innerHTML=rows.length?rows.map(k=>{const sales=data.sales.filter(s=>localMonthKey(s.date)===k).reduce((a,s)=>a+saleTotal(s),0);const expenses=data.expenses.filter(x=>(x.date||'').slice(0,7)===k).reduce((a,x)=>a+(+x.amount||0),0);const investment=data.investments.filter(x=>(x.date||'').slice(0,7)===k).reduce((a,x)=>a+(+x.amount||0),0);const cash=sales+investment-expenses;const label=new Date(k+'-01T12:00:00').toLocaleDateString('en-CA',{month:'long',year:'numeric'});return `<div class="history-item"><div><strong>${label}</strong><span class="money ${cash>=0?'cash-positive':'cash-negative'}" style="float:right">${money(cash)}</span></div><div class="muted">Sales: ${money(sales)} + Money Added: ${money(investment)} − Expenses: ${money(expenses)}</div></div>`}).join(''):'<div class="empty">No monthly cash data yet.</div>';
+  expenseList.innerHTML=data.expenses.length?data.expenses.map(x=>`<div class="history-item"><div><strong>${esc(x.category)}</strong> <span class="badge">${esc(x.date)}</span> <span class="money" style="float:right">${money(x.amount)}</span></div><div class="muted">${x.vendor?'Paid to: '+esc(x.vendor):'No vendor'}${x.note?' · '+esc(x.note):''}</div><div class="right" style="margin-top:6px"><button class="danger small-btn" onclick="deleteExpense('${x.id}')">Delete</button></div></div>`).join(''):'<div class="empty">No expenses recorded yet.</div>'
+}
+function money(n){return new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD'}).format(+n||0)}
+function renderAll(){renderStats();renderInventory();renderSelects();renderStockIn();renderHistory();renderExpenses();renderInvestments();updateOrderTotal();updateStockInTotal()}
+function pdfEsc(s){return String(s??'').replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)').replace(/[\r\n]+/g,' ')}
+function pdfText(x,y,size,text,bold=false){return `BT /${bold?'F2':'F1'} ${size} Tf 1 0 0 1 ${x} ${y} Tm (${pdfEsc(text)}) Tj ET\n`}
+function strengthNum(s){const m=String(s||'').match(/[0-9]+(?:\.[0-9]+)?/);return m?parseFloat(m[0]):999}
+function normalizedStrengthLabel(s){
+  const n=strengthNum(s);
+  if(n===999)return String(s||'OTHER').trim().toUpperCase()||'OTHER';
+  return `${Number.isInteger(n)?n:n} MG`;
+}
+function buildSimplePDF(pages,filename){
+  const pageW=595,pageH=842;const objects=[];const add=o=>{objects.push(o);return objects.length};
+  const font1=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const font2=add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+  const pageRefs=[],streamRefs=[];
+  pages.forEach(body=>{const bytes=new TextEncoder().encode(body);const sr=add(`<< /Length ${bytes.length} >>\nstream\n${body}endstream`);streamRefs.push(sr);pageRefs.push(add('PAGE_PLACEHOLDER'))});
+  const pagesObj=add('PAGES_PLACEHOLDER');const catalog=add(`<< /Type /Catalog /Pages ${pagesObj} 0 R >>`);
+  pageRefs.forEach((pr,i)=>objects[pr-1]=`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${pageW} ${pageH}] /Resources << /Font << /F1 ${font1} 0 R /F2 ${font2} 0 R >> >> /Contents ${streamRefs[i]} 0 R >>`);
+  objects[pagesObj-1]=`<< /Type /Pages /Kids [${pageRefs.map(r=>r+' 0 R').join(' ')}] /Count ${pageRefs.length} >>`;
+  let pdf='%PDF-1.4\n';const offsets=[0];objects.forEach((o,i)=>{offsets.push(new TextEncoder().encode(pdf).length);pdf+=`${i+1} 0 obj\n${o}\nendobj\n`});
+  const xrefPos=new TextEncoder().encode(pdf).length;pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`;for(let i=1;i<=objects.length;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  pdf+=`trailer\n<< /Size ${objects.length+1} /Root ${catalog} 0 R >>\nstartxref\n${xrefPos}\n%%EOF`;
+  const blob=new Blob([new TextEncoder().encode(pdf)],{type:'application/pdf'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function safeFileName(s){return String(s||'invoice').replace(/[^a-z0-9_-]+/gi,'-').replace(/^-+|-+$/g,'').slice(0,60)||'invoice'}
+function downloadInvoicePDF(saleOrId){
+  const sale=typeof saleOrId==='string'?data.sales.find(s=>s.id===saleOrId):saleOrId;if(!sale)return alert('Sale not found.');
+  const margin=44;let y=795,c='';const pages=[];let pageNo=1;
+  function newPage(){if(c)pages.push(c);c='';y=795;c+=pdfText(margin,y,22,'SALES INVOICE',true);y-=26;c+=pdfText(margin,y,10,'PouchStock Inventory');y-=20;}
+  function ensure(h=22){if(y-h<55){c+=pdfText(margin,35,8,`Invoice | Page ${pageNo}`);pageNo++;newPage();}}
+  newPage();
+  const inv=sale.invoice||('INV-'+String(sale.id).slice(-6).toUpperCase());
+  c+=pdfText(margin,y,10,`Invoice / Ref: ${inv}`,true);c+=pdfText(350,y,10,`Date: ${new Date(sale.date).toLocaleDateString('en-CA')}`);y-=20;
+  c+=pdfText(margin,y,10,`Customer: ${sale.customer}`,true);y-=18;if(sale.phone){c+=pdfText(margin,y,10,`Phone: ${sale.phone}`);y-=18}y-=8;
+  c+='0.88 0.90 0.94 rg 42 '+(y-6)+' 511 24 re f\n0 0 0 rg\n';c+=pdfText(50,y+1,9,'FLAVOUR',true);c+=pdfText(300,y+1,9,'QTY',true);c+=pdfText(365,y+1,9,'PRICE',true);c+=pdfText(470,y+1,9,'TOTAL',true);y-=28;
+  sale.items.forEach((i,idx)=>{ensure(24);if(idx%2===1)c+='0.97 0.97 0.98 rg 42 '+(y-5)+' 511 18 re f\n0 0 0 rg\n';c+=pdfText(50,y,9,`${i.name} (${i.strength})`);c+=pdfText(307,y,9,String(i.qty),true);c+=pdfText(365,y,9,money(i.price||0));c+=pdfText(470,y,9,money(i.lineTotal??((i.price||0)*i.qty)),true);y-=21;});
+  y-=12;ensure(55);c+='0.94 0.96 1 rg 350 '+(y-12)+' 203 38 re f\n0 0 0 rg\n';c+=pdfText(365,y+5,11,'ORDER TOTAL',true);c+=pdfText(470,y+5,11,money(saleTotal(sale)),true);y-=48;c+=pdfText(margin,y,10,'Thank you for your business.');c+=pdfText(margin,35,8,`Invoice | Page ${pageNo}`);pages.push(c);
+  buildSimplePDF(pages,`invoice-${safeFileName(inv)}-${new Date(sale.date).toISOString().slice(0,10)}.pdf`);
+}
+function downloadAvailabilityPDF(){
+  const items=data.flavours.filter(f=>(+f.stock||0)>0).sort((a,b)=>strengthNum(a.strength)-strengthNum(b.strength)||String(a.strength).localeCompare(String(b.strength))||a.name.localeCompare(b.name));
+  if(!items.length)return alert('No flavours are currently available in stock.');
+  const pageW=595,pageH=842,margin=44;
+  const today=new Date().toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'});
+  const groups=[];
+  items.forEach(f=>{const label=normalizedStrengthLabel(f.strength);let g=groups.find(x=>x.strength===label);if(!g){g={strength:label,sort:strengthNum(f.strength),items:[]};groups.push(g)}g.items.push(f)});
+  groups.sort((a,b)=>a.sort-b.sort||a.strength.localeCompare(b.strength));
+  const pages=[];let c='',y=0,pageNo=0;
+  function newPage(){
+    if(c) pages.push(c);
+    pageNo++;c='';
+    c+=pdfText(margin,795,20,'AVAILABLE FLAVOURS',true);
+    c+=pdfText(margin,775,10,`Updated: ${today}`);
+    c+=pdfText(margin,758,10,`${items.length} flavours available  |  ${items.reduce((a,f)=>a+(+f.stock||0),0)} sleeves in stock`,true);
+    y=724;
+  }
+  newPage();
+  groups.forEach(g=>{
+    const need=34+(g.items.length*20);
+    if(y-need<65)newPage();
+    c+='0.88 0.90 0.94 rg 42 '+(y-6)+' 511 24 re f\n0 0 0 rg\n';
+    c+=pdfText(50,y+1,11,`${g.strength} FLAVOURS`,true);
+    c+=pdfText(445,y+1,9,`${g.items.length} flavours`,true);
+    y-=28;
+    c+=pdfText(54,y,9,'FLAVOUR',true);c+=pdfText(465,y,9,'AVAILABLE',true);y-=17;
+    g.items.forEach((f,i)=>{
+      if(y<58){newPage();c+='0.88 0.90 0.94 rg 42 '+(y-6)+' 511 24 re f\n0 0 0 rg\n';c+=pdfText(50,y+1,11,`${g.strength} FLAVOURS (CONT.)`,true);y-=28;c+=pdfText(54,y,9,'FLAVOUR',true);c+=pdfText(465,y,9,'AVAILABLE',true);y-=17;}
+      if(i%2===1)c+='0.97 0.97 0.98 rg 42 '+(y-5)+' 511 18 re f\n0 0 0 rg\n';
+      c+=pdfText(54,y,10,f.name);c+=pdfText(492,y,10,String(+f.stock||0),true);y-=20;
+    });
+    y-=12;
+  });
+  if(c)pages.push(c);
+  buildSimplePDF(pages,'mg-wise-available-flavours-'+new Date().toISOString().slice(0,10)+'.pdf');
+}
+function exportData(){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pouchstock-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(a.href)}
+function importData(e){const file=e.target.files[0];if(!file)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.flavours||!x.sales)throw 0;data=x;data.expenses=data.expenses||[];data.stockins=data.stockins||[];data.investments=data.investments||[];save();alert('Backup imported successfully.')}catch{alert('Invalid backup file.')}};r.readAsText(file);e.target.value=''}
+function resetApp(){if(!confirm('Reset the entire app? This will permanently delete all inventory, sales, stock-in history, expenses and personal money entries from this browser.'))return;if(!confirm('Are you absolutely sure? This action cannot be undone unless you exported a backup.'))return;data=freshData();localStorage.setItem(KEY,JSON.stringify(data));saleLines.innerHTML='';addSaleLine();renderAll();alert('The app has been completely reset. All data is now clear.')}
+function esc(s){return String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeEditModal()});
+expenseDate.value=new Date().toISOString().slice(0,10);investmentDate.value=new Date().toISOString().slice(0,10);stockInDate.value=new Date().toISOString().slice(0,10);addSaleLine();renderAll();
+</script>
+</body>
+</html>
